@@ -1,0 +1,69 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Parcel {
+  id            String      @id @default(cuid())
+  label         String
+  addressText   String
+  pnu           String?     @unique
+  // "resolved": PNU 확인 완료, 정기 확인 대상 / "pending": 주소만 있고 PNU 확인 대기중 / "failed": PNU 확인 실패
+  status        String      @default("resolved")
+  // 변동 감지 시 대시보드 지도에 마커를 찍기 위한 좌표. 변동이 없는 필지는 조회하지 않아
+  // 대부분 null로 남는다 (V-World GetFeature bbox 중심점, 변동 최초 감지 시점에 채움).
+  lat           Float?
+  lng           Float?
+  lastCheckedAt DateTime?
+  createdAt     DateTime    @default(now())
+  snapshots     Snapshot[]
+  changeLogs    ChangeLog[]
+
+  @@index([status])
+  @@index([lastCheckedAt])
+}
+
+model Snapshot {
+  id            String   @id @default(cuid())
+  parcelId      String
+  parcel        Parcel   @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+  jimok         String?
+  area          Float?
+  ownerType     String?
+  coOwnerCount  Int?
+  // V-World 연속지적도 속성 기준 소유권 변동원인/변동일자
+  ownershipChangeReason String?
+  ownershipChangeDate   String?
+  useZone1      String?
+  useZone2      String?
+  exists        Boolean  @default(true)
+  fetchedAt     DateTime @default(now())
+
+  @@index([parcelId, fetchedAt])
+}
+
+model ChangeLog {
+  id         String    @id @default(cuid())
+  parcelId   String
+  parcel     Parcel    @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+  field      String
+  oldValue   String?
+  newValue   String?
+  detectedAt DateTime  @default(now())
+
+  @@index([parcelId, detectedAt])
+}
+
+model Settings {
+  id            Int       @id @default(1)
+  lastCheckedAt DateTime?
+}
